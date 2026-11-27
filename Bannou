@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>万能ツール</title>
+<style>
+  :root {
+    --primary: #4f46e5;
+    --line: #06c755;
+    --bg: #f3f4f6;
+    --card: #ffffff;
+    --text: #1f2937;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding-bottom: 76px; }
+  header {
+    background: var(--primary); color: #fff; padding: 14px 16px;
+    display: flex; justify-content: space-between; align-items: center;
+    position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+  }
+  header h1 { font-size: 18px; font-weight: bold; }
+  .back-btn { background: rgba(255,255,255,0.2); border: none; color: #fff; padding: 6px 12px; border-radius: 6px; font-size: 13px; cursor: pointer; display: none; }
+  main { padding: 14px; max-width: 600px; margin: 0 auto; }
+
+  /* ホームグリッド */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .tool-card {
+    background: var(--card); border-radius: 12px; padding: 14px 6px;
+    text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    cursor: pointer; transition: transform 0.1s; border: none; width: 100%;
+  }
+  .tool-card:active { transform: scale(0.96); }
+  .tool-icon { font-size: 26px; display: block; margin-bottom: 6px; }
+  .tool-name { font-size: 11px; font-weight: 600; color: var(--text); line-height: 1.2; }
+
+  /* 共通パネル */
+  .panel { display: none; background: var(--card); border-radius: 14px; padding: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+  .panel.active { display: block; }
+  .panel h2 { font-size: 17px; margin-bottom: 12px; border-bottom: 2px solid var(--bg); padding-bottom: 8px; }
+  input, textarea, select {
+    width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px;
+    margin-bottom: 10px; font-size: 14px;
+  }
+  .btn {
+    background: var(--primary); color: #fff; border: none; padding: 11px 16px;
+    border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; width: 100%; margin-bottom: 8px;
+  }
+  .btn-sub { background: #6b7280; }
+  .btn-line { background: var(--line); display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 12px; }
+  .result-box { background: #eef2ff; padding: 12px; border-radius: 8px; margin: 10px 0; font-size: 14px; white-space: pre-wrap; }
+
+  /* ルーレット & あみだ */
+  .wheel-wrap { position: relative; width: 240px; height: 240px; margin: 12px auto; }
+  .pointer { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); font-size: 24px; z-index: 10; color: #ef4444; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; }
+
+  /* ティア表 */
+  .tier-row { display: flex; border: 1px solid #d1d5db; margin-bottom: 4px; min-height: 44px; border-radius: 6px; overflow: hidden; }
+  .tier-label { width: 44px; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #fff; flex-shrink: 0; }
+  .tier-items { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; flex: 1; background: #fafafa; }
+  .tier-chip { background: #fff; border: 1px solid #cbd5e1; padding: 3px 8px; border-radius: 12px; font-size: 12px; cursor: pointer; }
+
+  /* 投票バー */
+  .vote-item { margin-bottom: 10px; }
+  .vote-bar-bg { background: #e5e7eb; height: 10px; border-radius: 5px; overflow: hidden; margin-top: 4px; }
+  .vote-bar-fill { background: var(--primary); height: 100%; transition: width 0.3s; }
+
+  /* カレンダー */
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; font-size: 12px; }
+  .cal-cell { padding: 8px 2px; background: #f9fafb; border-radius: 6px; cursor: pointer; }
+  .cal-today { background: var(--primary); color: #fff; font-weight: bold; }
+
+  /* 下部固定ナビゲーションUI */
+  nav.bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 64px;
+    background: #fff; border-top: 1px solid #e5e7eb;
+    display: flex; justify-content: space-around; align-items: center; z-index: 200;
+  }
+  .nav-btn {
+    background: none; border: none; display: flex; flex-direction: column;
+    align-items: center; font-size: 10px; color: #6b7280; cursor: pointer; padding: 4px 8px;
+  }
+  .nav-btn.active { color: var(--primary); font-weight: bold; }
+  .nav-btn span.ico { font-size: 20px; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <button class="back-btn" id="backBtn" onclick="goHome()">← 一覧</button>
+  <h1 id="headerTitle">🛠️ 万能ツール</h1>
+  <div style="width:48px"></div>
+</header>
+
+<main>
+  <!-- ホーム画面（全21ツール） -->
+  <div id="homeView" class="grid"></div>
+
+  <!-- 1. ルーレット -->
+  <div id="tool-roulette" class="panel">
+    <h2>🎯 ルーレット</h2>
+    <input id="rouletteInput" value="ラーメン, カレー, 寿司, パスタ, 焼肉" placeholder="カンマ区切りで入力">
+    <button class="btn" onclick="spinRoulette()">回す！</button>
+    <div class="wheel-wrap">
+      <div class="pointer">▼</div>
+      <canvas id="rouletteCanvas" width="240" height="240" style="transition: transform 3s cubic-bezier(0.1,0.7,0.1,1);"></canvas>
+    </div>
+    <div id="rouletteResult" class="result-box">結果がここに表示されます</div>
+    <button class="btn btn-line" onclick="shareText('ルーレット結果: ' + document.getElementById('rouletteResult').innerText)">LINE等で共有</button>
+  </div>
+
+  <!-- 2. 投票＆集計表 -->
+  <div id="tool-vote" class="panel">
+    <h2>📊 投票・集計表</h2>
+    <div style="display:flex; gap:6px;">
+      <input id="voteNew" placeholder="項目を追加（例：海、山）">
+      <button class="btn" style="width:90px" onclick="addVoteItem()">追加</button>
+    </div>
+    <div id="voteList"></div>
+    <button class="btn btn-line" onclick="shareVote()">集計結果をLINE等で共有</button>
+  </div>
+
+  <!-- 3. あみだくじ -->
+  <div id="tool-amida" class="panel">
+    <h2>🪜 あみだくじ</h2>
+    <input id="amidaNames" value="Aさん, Bさん, Cさん, Dさん" placeholder="参加者をカンマ区切り">
+    <input id="amidaGoals" value="大当たり, お菓子, ハズレ, もう一回" placeholder="結果をカンマ区切り">
+    <button class="btn" onclick="runAmida()">あみだくじを作成・実行！</button>
+    <canvas id="amidaCanvas" width="320" height="220"></canvas>
+    <div id="amidaResult" class="result-box">ボタンを押すと結果が出ます</div>
+    <button class="btn btn-line" onclick="shareText('【あみだくじ結果】\n' + document.getElementById('amidaResult').innerText)">LINE等で共有</button>
+  </div>
+
+  <!-- 4. 時計・ストップウォッチ・タイマー・アラーム -->
+  <div id="tool-clock" class="panel">
+    <h2>⏱️ 世界時計・タイマー・アラーム</h2>
+    <div id="worldClockBox" class="result-box"></div>
+    <hr style="margin:12px 0; border:none; border-top:1px solid #eee;">
+    <h3>ストップウォッチ</h3>
+    <div id="swDisplay" style="font-size:28px; font-weight:bold; text-align:center; margin:8px 0;">00:00.0</div>
+    <div style="display:flex; gap:6px;">
+      <button class="btn" onclick="swToggle()">開始 / 停止</button>
+      <button class="btn btn-sub" onclick="swReset()">リセット</button>
+    </div>
+    <h3 style="margin-top:10px;">タイマー（秒）＆アラーム</h3>
+    <div style="display:flex; gap:6px;">
+      <input id="timerSec" type="number" value="10" placeholder="秒数">
+      <button class="btn" onclick="startTimer()">タイマー開始</button>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <input id="alarmTime" type="time">
+      <button class="btn" onclick="setAlarm()">アラーム設定</button>
+    </div>
+    <div id="timerStatus" style="font-size:13px; color:#4f46e5;"></div>
+    <button class="btn btn-line" onclick="shareText('ストップウォッチ記録: ' + document.getElementById('swDisplay').innerText)">記録をLINE等で共有</button>
+  </div>
+
+  <!-- 5. 自作ティア表 -->
+  <div id="tool-tier" class="panel">
+    <h2>🏆 自作ティア表</h2>
+    <div style="display:flex; gap:6px;">
+      <input id="tierItemInput" placeholder="項目名（例：作品名、キャラ名）">
+      <select id="tierRankSelect" style="width:80px;">
+        <option>S</option><option>A</option><option>B</option><option>C</option>
+      </select>
+      <button class="btn" style="width:70px" onclick="addTierItem()">追加</button>
+    </div>
+    <div id="tierBoard"></div>
+    <p style="font-size:11px; color:#6b7280; margin-top:4px;">※項目をタップすると削除できます</p>
+    <button class="btn btn-line" onclick="shareTier()">ティア表をLINE等で共有</button>
+  </div>
+
+  <!-- 6. メモ・日記・時間割・タイムスケジュール -->
+  <div id="tool-note" class="panel">
+    <h2 id="noteTitle">📝 メモ・日記・予定</h2>
+    <select id="noteCategory" onchange="loadNote()">
+      <option value="memo">📝 メモ</option>
+      <option value="diary">📔 日記</option>
+      <option value="timetable">🏫 時間割</option>
+      <option value="schedule">📅 タイムスケジュール</option>
+    </select>
+    <textarea id="noteArea" rows="8" placeholder="ここに自由に入力（自動保存されます）" oninput="saveNote()"></textarea>
+    <button class="btn btn-line" onclick="shareText('【' + document.getElementById('noteCategory').selectedOptions[0].text + '】\n' + document.getElementById('noteArea').value)">LINE等で共有</button>
+  </div>
+
+  <!-- 7. カレンダー -->
+  <div id="tool-calendar" class="panel">
+    <h2>📆 カレンダー</h2>
+    <div id="calMonth" style="font-weight:bold; text-align:center; margin-bottom:8px;"></div>
+    <div class="cal-grid" id="calGrid"></div>
+    <input id="calMemo" placeholder="選択した日の予定メモ" style="margin-top:10px;">
+    <button class="btn" onclick="saveCalMemo()">予定を保存</button>
+    <button class="btn btn-line" onclick="shareText('カレンダー予定: ' + document.getElementById('calMemo').value)">予定をLINE等で共有</button>
+  </div>
+
+  <!-- 8. 写真加工 -->
+  <div id="tool-photo" class="panel">
+    <h2>🎨 写真加工</h2>
+    <input type="file" accept="image/*" onchange="loadPhoto(event)">
+    <select id="photoFilter" onchange="applyPhotoFilter()">
+      <option value="none">加工なし</option>
+      <option value="grayscale(100%)">白黒（モノクロ）</option>
+      <option value="sepia(100%)">セピア</option>
+      <option value="brightness(130%) contrast(115%)">明るく鮮やか</option>
+      <option value="invert(100%)">ネガポジ反転</option>
+    </select>
+    <canvas id="photoCanvas" width="300" height="200" style="background:#eee; border-radius:8px;"></canvas>
+    <button class="btn" style="margin-top:8px;" onclick="downloadPhoto()">画像を保存</button>
+    <button class="btn btn-line" onclick="shareText('万能ツールで写真を加工しました！')">LINE等で共有</button>
+  </div>
+
+  <!-- 9. AI・辞書・マップ・乗り換え（拡張デモ枠） -->
+  <div id="tool-smart" class="panel">
+    <h2 id="smartTitle">🤖 AI・検索・ナビ</h2>
+    <p id="smartDesc" style="font-size:12px; color:#6b7280; margin-bottom:10px;"></p>
+    <input type="file" id="smartFile" accept="image/*" style="display:none;">
+    <textarea id="smartInput" rows="3" placeholder="質問・文章・単語・駅名などを入力"></textarea>
+    <button class="btn" onclick="runSmartDemo()">実行する（デモ動作）</button>
+    <div id="smartOutput" class="result-box">ここに結果が表示されます</div>
+    <button class="btn btn-line" onclick="shareText(document.getElementById('smartOutput').innerText)">結果をLINE等で共有</button>
+  </div>
+</main>
+
+<!-- 下部固定ナビゲーションUI -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" onclick="goHome()"><span class="ico">🏠</span>ホーム</button>
+  <button class="nav-btn" onclick="openTool('roulette')"><span class="ico">🎲</span>ルーレット</button>
+  <button class="nav-btn" onclick="openTool('clock')"><span class="ico">⏱️</span>時計</button>
+  <button class="nav-btn" onclick="openTool('note')"><span class="ico">📝</span>メモ</button>
+  <button class="nav-btn" onclick="openSmart('reply')"><span class="ico">🤖</span>AI・ナビ</button>
+</nav>
+
+<script>
+const TOOLS = [
+  { id: 'roulette', ico: '🎯', name: 'ルーレット', fn: () => openTool('roulette') },
+  { id: 'vote', ico: '📊', name: '投票', fn: () => openTool('vote') },
+  { id: 'amida', ico: '🪜', name: 'あみだくじ', fn: () => openTool('amida') },
+  { id: 'dict', ico: '📖', name: '辞書', fn: () => openSmart('dict') },
+  { id: 'reply', ico: '💬', name: '返信相談AI', fn: () => openSmart('reply') },
+  { id: 'solve', ico: '📸', name: '問題写真AI', fn: () => openSmart('solve') },
+  { id: 'tier', ico: '🏆', name: '自作ティア表', fn: () => openTool('tier') },
+  { id: 'tally', ico: '🧮', name: '集計表', fn: () => openTool('vote') },
+  { id: 'diary', ico: '📔', name: '日記', fn: () => openNote('diary') },
+  { id: 'calendar', ico: '📆', name: 'カレンダー', fn: () => openTool('calendar') },
+  { id: 'timetable', ico: '🏫', name: '時間割', fn: () => openNote('timetable') },
+  { id: 'wclock', ico: '🌍', name: '世界時計', fn: () => openTool('clock') },
+  { id: 'alarm', ico: '⏰', name: 'アラーム', fn: () => openTool('clock') },
+  { id: 'sw', ico: '⏱️', name: 'ストップウォッチ', fn: () => openTool('clock') },
+  { id: 'timer', ico: '⏳', name: 'タイマー', fn: () => openTool('clock') },
+  { id: 'trans', ico: '🌐', name: '意訳翻訳AI', fn: () => openSmart('trans') },
+  { id: 'photo', ico: '🎨', name: '写真加工', fn: () => openTool('photo') },
+  { id: 'memo', ico: '📝', name: 'メモ', fn: () => openNote('memo') },
+  { id: 'map', ico: '🗺️', name: 'マップ', fn: () => openSmart('map') },
+  { id: 'navi', ico: '🚃', name: '乗り換えNavi', fn: () => openSmart('navi') },
+  { id: 'sched', ico: '📅', name: 'スケジュール', fn: () => openNote('schedule') }
+];
+
+// ホーム生成
+const homeView = document.getElementById('homeView');
+TOOLS.forEach(t => {
+  const b = document.createElement('button');
+  b.className = 'tool-card';
+  b.innerHTML = `<span class="tool-icon">${t.ico}</span><span class="tool-name">${t.name}</span>`;
+  b.onclick = t.fn;
+  homeView.appendChild(b);
+});
+
+function hideAll() {
+  homeView.style.display = 'none';
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('backBtn').style.display = 'inline-block';
+}
+function goHome() {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  homeView.style.display = 'grid';
+  document.getElementById('backBtn').style.display = 'none';
+  document.getElementById('headerTitle').innerText = '🛠️ 万能ツール';
+}
+function openTool(id) {
+  hideAll();
+  document.getElementById('tool-' + id).classList.add('active');
+  if (id === 'roulette') drawRoulette();
+  if (id === 'vote') renderVotes();
+  if (id === 'tier') renderTier();
+  if (id === 'calendar') renderCal();
+}
+function openNote(cat) {
+  openTool('note');
+  document.getElementById('noteCategory').value = cat;
+  loadNote();
+}
+
+// 共通LINE共有
+function shareText(text) {
+  if (navigator.share) {
+    navigator.share({ title: '万能ツールからの共有', text: text }).catch(() => {});
+  } else {
+    window.open('https://line.me/R/share?text=' + encodeURIComponent(text), '_blank');
+  }
+}
+
+// 1. ルーレット
+let currentAngle = 0;
+function drawRoulette() {
+  const items = document.getElementById('rouletteInput').value.split(',').map(s => s.trim()).filter(Boolean);
+  const canvas = document.getElementById('rouletteCanvas');
+  const ctx = canvas.getContext('2d');
+  const n = items.length || 1;
+  const arc = (2 * Math.PI) / n;
+  const colors = ['#f87171','#fb923c','#facc15','#4ade80','#60a5fa','#a78bfa','#f472b6'];
+  ctx.clearRect(0, 0, 240, 240);
+  items.forEach((item, i) => {
+    ctx.beginPath();
+    ctx.moveTo(120, 120);
+    ctx.arc(120, 120, 115, i * arc - Math.PI/2, (i + 1) * arc - Math.PI/2);
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.fill();
+    ctx.save();
+    ctx.translate(120, 120);
+    ctx.rotate(i * arc + arc / 2 - Math.PI/2);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(item.slice(0, 8), 45, 5);
+    ctx.restore();
+  });
+}
+function spinRoulette() {
+  drawRoulette();
+  const items = document.getElementById('rouletteInput').value.split(',').map(s => s.trim()).filter(Boolean);
+  if (!items.length) return;
+  const extra = 1440 + Math.floor(Math.random() * 360);
+  currentAngle += extra;
+  document.getElementById('rouletteCanvas').style.transform = `rotate(${currentAngle}deg)`;
+  setTimeout(() => {
+    const deg = (360 - (currentAngle % 360)) % 360;
+    const idx = Math.floor(deg / (360 / items.length)) % items.length;
+    document.getElementById('rouletteResult').innerText = '🎉 ' + items[idx];
+  }, 3100);
+}
+
+// 2. 投票＆集計
+let votes = [{ name: '案A', count: 2 }, { name: '案B', count: 1 }];
+function renderVotes() {
+  const total = votes.reduce((a, b) => a + b.count, 0) || 1;
+  const el = document.getElementById('voteList');
+  el.innerHTML = '';
+  votes.forEach((v, i) => {
+    const pct = Math.round((v.count / total) * 100);
+    el.innerHTML += `<div class="vote-item">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span><b>${v.name}</b> (${v.count}票 / ${pct}%)</span>
+        <button class="btn" style="width:auto; padding:4px 12px; margin:0;" onclick="votes[${i}].count++; renderVotes();">+1 投票</button>
+      </div>
+      <div class="vote-bar-bg"><div class="vote-bar-fill" style="width:${pct}%"></div></div>
+    </div>`;
+  });
+}
+function addVoteItem() {
+  const val = document.getElementById('voteNew').value.trim();
+  if (val) { votes.push({ name: val, count: 0 }); document.getElementById('voteNew').value = ''; renderVotes(); }
+}
+function shareVote() {
+  shareText('【投票結果】\n' + votes.map(v => `${v.name}: ${v.count}票`).join('\n'));
+}
+
+// 3. あみだくじ
+function runAmida() {
+  const names = document.getElementById('amidaNames').value.split(',').map(s => s.trim()).filter(Boolean);
+  const goals = document.getElementById('amidaGoals').value.split(',').map(s => s.trim()).filter(Boolean);
+  const n = names.length;
+  if (n < 2) return;
+  const c = document.getElementById('amidaCanvas');
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  const step = c.width / (n + 1);
+  const rungs = [];
+  for (let y = 40; y <= 170; y += 26) {
+    const col = Math.floor(Math.random() * (n - 1));
+    rungs.push({ y, col });
+  }
+  ctx.strokeStyle = '#374151'; ctx.lineWidth = 2;
+  for (let i = 0; i < n; i++) {
+    const x = (i + 1) * step;
+    ctx.beginPath(); ctx.moveTo(x, 25); ctx.lineTo(x, 190); ctx.stroke();
+    ctx.fillStyle = '#1f2937'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(names[i].slice(0,5), x, 16);
+    ctx.fillText((goals[i] || '結果'+(i+1)).slice(0,5), x, 210);
+  }
+  rungs.forEach(r => {
+    ctx.beginPath(); ctx.moveTo((r.col+1)*step, r.y); ctx.lineTo((r.col+2)*step, r.y); ctx.stroke();
+  });
+  let res = [];
+  for (let i = 0; i < n; i++) {
+    let pos = i;
+    rungs.forEach(r => { if (r.col === pos) pos++; else if (r.col === pos - 1) pos--; });
+    res.push(`${names[i]} → ${goals[pos] || '結果'+(pos+1)}`);
+  }
+  document.getElementById('amidaResult').innerText = res.join('\n');
+}
+
+// 4. 時計・ストップウォッチ・タイマー・アラーム
+let alarmTarget = null;
+setInterval(() => {
+  const now = new Date();
+  const fmt = (tz) => now.toLocaleTimeString('ja-JP', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  document.getElementById('worldClockBox').innerText =
+    `🇯🇵 東京: ${fmt('Asia/Tokyo')}\n🇺🇸 NY: ${fmt('America/New_York')}\n🇬🇧 ロンドン: ${fmt('Europe/London')}`;
+  const hm = now.toTimeString().slice(0, 5);
+  if (alarmTarget && hm === alarmTarget) {
+    alarmTarget = null;
+    alert('⏰ アラームの時間です！');
+  }
+}, 1000);
+
+let swMs = 0, swTimer = null;
+function swToggle() {
+  if (swTimer) { clearInterval(swTimer); swTimer = null; }
+  else {
+    swTimer = setInterval(() => {
+      swMs += 100;
+      const s = Math.floor(swMs / 1000), m = Math.floor(s / 60);
+      document.getElementById('swDisplay').innerText =
+        `${String(m).padStart(2,'0')}:${String(s%60).padStart(2,'0')}.${Math.floor((swMs%1000)/100)}`;
+    }, 100);
+  }
+}
+function swReset() { clearInterval(swTimer); swTimer = null; swMs = 0; document.getElementById('swDisplay').innerText = '00:00.0'; }
+function startTimer() {
+  let sec = parseInt(document.getElementById('timerSec').value) || 10;
+  const st = document.getElementById('timerStatus');
+  const t = setInterval(() => {
+    st.innerText = `⏳ タイマー残り: ${sec}秒`;
+    if (sec-- <= 0) { clearInterval(t); st.innerText = '🔔 タイマー終了！'; alert('⏳ タイマー終了！'); }
+  }, 1000);
+}
+function setAlarm() {
+  alarmTarget = document.getElementById('alarmTime').value;
+  document.getElementById('timerStatus').innerText = alarmTarget ? `⏰ ${alarmTarget} にアラーム設定中` : '';
+}
+
+// 5. 自作ティア表
+let tiers = { S: ['お気に入り1'], A: ['お気に入り2'], B: [], C: [] };
+const tierColors = { S: '#ef4444', A: '#f97316', B: '#eab308', C: '#22c55e' };
+function renderTier() {
+  const b = document.getElementById('tierBoard');
+  b.innerHTML = '';
+  Object.keys(tiers).forEach(r => {
+    const chips = tiers[r].map((item, idx) => `<span class="tier-chip" onclick="tiers['${r}'].splice(${idx},1);renderTier();">${item} ×</span>`).join('');
+    b.innerHTML += `<div class="tier-row"><div class="tier-label" style="background:${tierColors[r]}">${r}</div><div class="tier-items">${chips}</div></div>`;
+  });
+}
+function addTierItem() {
+  const val = document.getElementById('tierItemInput').value.trim();
+  const rank = document.getElementById('tierRankSelect').value;
+  if (val) { tiers[rank].push(val); document.getElementById('tierItemInput').value = ''; renderTier(); }
+}
+function shareTier() {
+  shareText('【自作ティア表】\n' + Object.keys(tiers).map(r => `${r}: ${tiers[r].join(', ')}`).join('\n'));
+}
+
+// 6. メモ・日記・時間割・スケジュール
+function loadNote() {
+  const cat = document.getElementById('noteCategory').value;
+  document.getElementById('noteArea').value = localStorage.getItem('bannou_' + cat) || '';
+}
+function saveNote() {
+  const cat = document.getElementById('noteCategory').value;
+  localStorage.setItem('bannou_' + cat, document.getElementById('noteArea').value);
+}
+
+// 7. カレンダー
+let selectedDay = new Date().getDate();
+function renderCal() {
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth();
+  document.getElementById('calMonth').innerText = `${y}年 ${m + 1}月`;
+  const days = new Date(y, m + 1, 0).getDate();
+  const g = document.getElementById('calGrid');
+  g.innerHTML = ['日','月','火','水','木','金','土'].map(w => `<b>${w}</b>`).join('');
+  const first = new Date(y, m, 1).getDay();
+  for (let i = 0; i < first; i++) g.innerHTML += '<div></div>';
+  for (let d = 1; d <= days; d++) {
+    const cls = d === selectedDay ? 'cal-cell cal-today' : 'cal-cell';
+    g.innerHTML += `<div class="${cls}" onclick="selectedDay=${d}; renderCal();">${d}</div>`;
+  }
+  document.getElementById('calMemo').value = localStorage.getItem(`cal_${y}_${m}_${selectedDay}`) || '';
+}
+function saveCalMemo() {
+  const now = new Date();
+  localStorage.setItem(`cal_${now.getFullYear()}_${now.getMonth()}_${selectedDay}`, document.getElementById('calMemo').value);
+  alert('保存しました！');
+}
+
+// 8. 写真加工
+let loadedImg = null;
+function loadPhoto(e) {
+  const reader = new FileReader();
+  reader.onload = ev => {
+    loadedImg = new Image();
+    loadedImg.onload = applyPhotoFilter;
+    loadedImg.src = ev.target.result;
+  };
+  if (e.target.files[0]) reader.readAsDataURL(e.target.files[0]);
+}
+function applyPhotoFilter() {
+  if (!loadedImg) return;
+  const c = document.getElementById('photoCanvas');
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.filter = document.getElementById('photoFilter').value;
+  ctx.drawImage(loadedImg, 0, 0, c.width, c.height);
+}
+function downloadPhoto() {
+  const a = document.createElement('a');
+  a.download = 'edited-photo.png';
+  a.href = document.getElementById('photoCanvas').toDataURL();
+  a.click();
+}
+
+// 9. AI・辞書・マップ・乗り換えデモ
+let currentSmartMode = 'reply';
+const smartMeta = {
+  reply: { t: '💬 返信内容考案相談AI', d: '相手からのメッセージを入力すると返信案を作ります（本格AI化にはAPI連携が必要）', file: false },
+  solve: { t: '📸 問題写真 解答・途中式AI', d: '問題の写真を添付して送信します（本格AI化には画像認識AI連携が必要）', file: true },
+  trans: { t: '🌐 翻訳（意訳AI）', d: '直訳ではなく自然なニュアンスの意訳を行います（本格AI化にはAI連携が必要）', file: false },
+  dict:  { t: '📖 辞書', d: '調べたい言葉を入力してください（Web検索連携可能）', file: false },
+  map:   { t: '🗺️ マップ', d: '場所を入力すると地図を開きます', file: false },
+  navi:  { t: '🚃 乗り換えNavi', d: '出発駅と到着駅（例：東京 新宿）を入力してください', file: false }
+};
+function openSmart(mode) {
+  currentSmartMode = mode;
+  openTool('smart');
+  const m = smartMeta[mode];
+  document.getElementById('smartTitle').innerText = m.t;
+  document.getElementById('smartDesc').innerText = m.d;
+  document.getElementById('smartFile').style.display = m.file ? 'block' : 'none';
+  document.getElementById('smartOutput').innerText = '入力して「実行する」を押してください。';
+}
+function runSmartDemo() {
+  const txt = document.getElementById('smartInput').value.trim();
+  const out = document.getElementById('smartOutput');
+  if (currentSmartMode === 'map') {
+    window.open('https://www.google.com/maps/search/' + encodeURIComponent(txt || '東京駅'), '_blank');
+    out.innerText = `🗺️ Googleマップで「${txt || '東京駅'}」を開きました！`;
+  } else if (currentSmartMode === 'navi') {
+    window.open('https://www.google.com/maps/dir/' + encodeURIComponent(txt || '東京 新宿'), '_blank');
+    out.innerText = `🚃 経路検索で「${txt}」を開きました！`;
+  } else if (currentSmartMode === 'dict') {
+    window.open('https://ja.wikipedia.org/wiki/' + encodeURIComponent(txt || '日本語'), '_blank');
+    out.innerText = `📖 「${txt}」の解説ページを開きました！`;
+  } else {
+    out.innerText = `【デモ応答 (${smartMeta[currentSmartMode].t})】\n入力内容: 「${txt || '（画像/未入力）'}」\n※ここを本物のAIにするには、Gemini APIなどのキーを接続します。`;
+  }
+}
+</script>
+</body>
+</html>
